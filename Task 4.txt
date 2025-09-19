@@ -1,0 +1,78 @@
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Scanner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class CurrencyConverter {
+
+    // Fetch exchange rate without external JSON library
+    public static double getExchangeRate(String baseCurrency, String targetCurrency) {
+        try {
+            String urlStr = "https://open.er-api.com/v6/latest/" + baseCurrency;
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(urlStr))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            String body = response.body();
+
+            if (body == null || body.isEmpty()) {
+                System.err.println("Empty API response.");
+                return -1;
+            }
+
+            // Improved regex to capture integers, decimals, or scientific notation
+            String regex = "\"" + targetCurrency + "\"\\s*:\\s*([-0-9.Ee]+)";
+            Pattern pattern = Pattern.compile(regex);
+            Matcher matcher = pattern.matcher(body);
+
+            if (matcher.find()) {
+                return Double.parseDouble(matcher.group(1));
+            } else {
+                System.err.println("Currency " + targetCurrency + " not found in response.");
+                // Debug: print a snippet of response to help
+                System.err.println("Response snippet: " + body.substring(0, Math.min(500, body.length())) + "...");
+                return -1;
+            }
+
+        } catch (Exception e) {
+            System.err.println("Error fetching exchange rate: " + e.getMessage());
+            return -1;
+        }
+    }
+
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+
+        System.out.print("Enter base currency (e.g., USD, EUR, INR): ");
+        String baseCurrency = scanner.next().trim().toUpperCase();
+
+        System.out.print("Enter target currency (e.g., USD, EUR, INR): ");
+        String targetCurrency = scanner.next().trim().toUpperCase();
+
+        System.out.print("Enter amount to convert: ");
+        double amount;
+        try {
+            amount = Double.parseDouble(scanner.next().trim());
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid amount.");
+            scanner.close();
+            return;
+        }
+
+        double rate = getExchangeRate(baseCurrency, targetCurrency);
+
+        if (rate > 0) {
+            double convertedAmount = amount * rate;
+            System.out.printf("%.2f %s = %.2f %s%n", amount, baseCurrency, convertedAmount, targetCurrency);
+        } else {
+            System.out.println("Conversion failed.");
+        }
+
+        scanner.close();
+    }
+}
